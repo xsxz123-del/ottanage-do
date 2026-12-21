@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>おったまげフィッシング！DX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans JP', sans-serif;
+      background: #0ea5e9;
+      touch-action: manipulation;
+    }
+    .font-pop {
+      font-family: 'Mochiy Pop One', 'Noto Sans JP', sans-serif;
+    }
+    .btn-pop {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.28), 0 8px 16px rgba(0,0,0,0.18);
+    }
+    .btn-pop:active {
+      transform: translateY(3px) scale(0.97);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.28), 0 4px 8px rgba(0,0,0,0.15);
+    }
+    .btn-pop:disabled {
+      filter: grayscale(0.6) brightness(0.9);
+      cursor: not-allowed;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 3px); }
+      40% { transform: translate(5px, -3px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+    .animate-shake { animation: shake 0.3s ease-in-out infinite; }
+    @keyframes popAlert {
+      0% { transform: scale(0.2) translateY(20px); opacity: 0; }
+      60% { transform: scale(1.25) translateY(-10px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop-alert { animation: popAlert 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    @keyframes cutinSlide {
+      0% { transform: translate(-120%, -50%) skewX(-18deg); opacity: 0; }
+      22% { transform: translate(-50%, -50%) skewX(-10deg); opacity: 1; }
+      78% { transform: translate(-50%, -50%) skewX(-10deg); opacity: 1; }
+      100% { transform: translate(120%, -50%) skewX(-18deg); opacity: 0; }
+    }
+    .animate-cutin { animation: cutinSlide 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes cardZoom {
+      0% { transform: scale(0.55) rotate(-5deg); opacity: 0; }
+      70% { transform: scale(1.04) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-card-zoom { animation: cardZoom 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes rainbowShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .rarity-N { border-color: #94a3b8; background: linear-gradient(145deg, #f8fafc, #e2e8f0); }
+    .rarity-R { border-color: #38bdf8; background: linear-gradient(145deg, #f0f9ff, #bae6fd); }
+    .rarity-SR { border-color: #a855f7; background: linear-gradient(145deg, #faf5ff, #e9d5ff); }
+    .rarity-SSR { border-color: #f59e0b; background: linear-gradient(145deg, #fffbeb, #fde68a); }
+    .rarity-UR {
+      border-color: #ec4899;
+      background: linear-gradient(135deg, #fff1f2, #fef08a, #bae6fd, #f5d0fe);
+      background-size: 250% 250%;
+      animation: rainbowShift 3s ease infinite;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.06); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(14,165,233,0.65); border-radius: 99px; }
+    /* フレンド速報マーキー風 */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+    .dot-live { animation: pulseDot 1.4s ease-in-out infinite; }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- ゲームメインキャンバス（ここを直接タップ／長押し／連打で操作） -->
+  <canvas id="gameCanvas" class="block w-full h-full cursor-pointer"></canvas>
+
+  <!-- トップHUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex flex-col gap-1.5 pointer-events-none">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- 左：タイトル＆ステータス -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="bg-white/90 backdrop-blur-md border-2 border-sky-400 rounded-2xl px-2.5 sm:px-3 py-1.5 shadow-lg flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">🎣</span>
+          <div class="leading-tight">
+            <div class="font-pop text-[11px] sm:text-sm text-sky-700 tracking-wide flex items-center gap-1.5">
+              <span>おったまげフィッシング！DX</span>
+              <span id="onlineBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600">OFFLINE</span>
+            </div>
+            <div class="text-[10px] sm:text-xs font-bold text-slate-600 flex items-center flex-wrap gap-x-2">
+              <span>💰 <strong id="hudCoins" class="text-amber-600">0</strong></span>
+              <span>最高 <strong id="hudBestSize" class="text-orange-600">---</strong></span>
+              <span class="hidden sm:inline">釣果 <strong id="hudTotalCatches" class="text-sky-600">0</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：メニューボタン群 -->
+      <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
+        <button id="btnShop" class="btn-pop bg-gradient-to-b from-yellow-400 to-amber-500 text-slate-900 border-2 border-white rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-black flex items-center gap-1" title="竿ショップ">
+          <span>🛒</span><span class="hidden md:inline">強化</span>
+        </button>
+        <button id="btnRanking" class="btn-pop bg-gradient-to-b from-orange-400 to-red-500 text-white border-2 border-white rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-black flex items-center gap-1" title="ランキング">
+          <span>🏆</span><span class="hidden md:inline">順位</span>
+        </button>
+        <button id="btnDex" class="btn-pop bg-gradient-to-b from-emerald-400 to-teal-600 text-white border-2 border-white rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-black flex items-center gap-1" title="図鑑">
+          <span>📖</span><span class="hidden md:inline">図鑑</span>
+        </button>
+        <button id="btnFriends" class="btn-pop bg-gradient-to-b from-pink-400 to-fuchsia-600 text-white border-2 border-white rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-black flex items-center gap-1" title="フレンド">
+          <span>👥</span><span class="hidden md:inline">フレンド</span>
+        </button>
+        <button id="btnSettings" class="btn-pop bg-white/95 text-slate-700 border-2 border-sky-300 rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base" title="セーブ・設定">
+          ⚙️
+        </button>
+        <button id="btnSound" class="btn-pop bg-white/95 text-slate-700 border-2 border-sky-300 rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-base" title="音量切替">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- フレンド速報バナー -->
+    <div id="friendFeedBanner" class="pointer-events-auto self-start bg-slate-900/70 backdrop-blur-md text-white border border-white/40 rounded-full px-3 py-1 text-[10px] sm:text-xs font-bold flex items-center gap-2 max-w-full shadow">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 dot-live shrink-0"></span>
+      <span id="friendFeedText" class="truncate">フレンド速報：釣りの大物情報を待機中…</span>
+    </div>
+  </header>
+
+  <!-- 中央ステータスガイド（操作ヒント） -->
+  <div id="statusBadge" class="fixed top-28 sm:top-28 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center w-[92%] max-w-md">
+    <div id="statusText" class="inline-block font-pop text-sm sm:text-lg text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.45)] bg-sky-600/85 backdrop-blur-sm border-2 border-white/80 rounded-full px-5 py-1.5">
+      画面をタップ／長押しして投げよう！
+    </div>
+  </div>
+
+  <!-- ビックリマーク（アタリ演出） -->
+  <div id="biteAlert" class="hidden fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none text-center">
+    <div class="animate-pop-alert font-pop text-6xl sm:text-8xl text-red-500 drop-shadow-[0_5px_0_#fff] bg-yellow-300 border-4 border-red-500 rounded-full w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center shadow-2xl mx-auto">
+      !
+    </div>
+    <div class="mt-2 font-pop text-base sm:text-xl text-yellow-200 bg-red-600 border-2 border-white rounded-full px-4 py-1 shadow-lg">
+      画面をタップしてアワセろ！
+    </div>
+  </div>
+
+  <!-- 「おったまげ！」カットイン演出 -->
+  <div id="cutinOverlay" class="hidden fixed top-1/2 left-1/2 z-30 pointer-events-none w-[120vw] text-center">
+    <div id="cutinText" class="font-pop text-4xl sm:text-6xl text-yellow-300 drop-shadow-[0_5px_0_#be123c] bg-gradient-to-r from-red-600 via-orange-500 to-pink-600 border-y-4 border-white py-3 sm:py-4 shadow-2xl">
+      おったまげーーー！！
+    </div>
+  </div>
+
+  <!-- キャストパワーゲージ（画面長押し中） -->
+  <div id="castPowerUI" class="hidden fixed bottom-10 sm:bottom-12 left-1/2 -translate-x-1/2 z-20 w-[86%] max-w-xs pointer-events-none">
+    <div class="bg-white/95 border-2 border-sky-500 rounded-2xl p-2.5 shadow-xl text-center">
+      <div class="font-pop text-xs text-sky-700 mb-1">飛距離チャージ！（離してキャスト）</div>
+      <div class="w-full h-4 bg-sky-100 rounded-full overflow-hidden border border-sky-300">
+        <div id="castPowerBar" class="h-full bg-gradient-to-r from-lime-400 via-yellow-400 to-orange-500" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ファイト中UI（専用ボタン無し！画面タップ／長押し／連打で巻く） -->
+  <div id="fightUI" class="hidden fixed bottom-6 sm:bottom-10 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-md pointer-events-none">
+    <div class="bg-slate-900/85 backdrop-blur-md border-2 border-white/80 rounded-2xl p-3 shadow-2xl text-white">
+      <div class="flex justify-between items-center text-xs sm:text-sm font-black mb-1">
+        <span>🔥 ラインテンション</span>
+        <span id="tensionLabel" class="text-emerald-300">画面をタップ/長押しで巻く！</span>
+      </div>
+      <div class="w-full h-5 bg-slate-700 rounded-full overflow-hidden border border-white/40 relative">
+        <div id="tensionBar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-red-500 transition-all duration-75" style="width: 20%;"></div>
+        <div class="absolute top-0 bottom-0 right-0 w-[18%] bg-red-600/40 border-l-2 border-dashed border-white/80"></div>
+      </div>
+      <div class="flex justify-between items-center text-xs sm:text-sm font-black mt-2 mb-1">
+        <span>🎯 残り距離</span>
+        <span id="distanceText" class="text-sky-300">25.0 m</span>
+      </div>
+      <div class="w-full h-3.5 bg-slate-700 rounded-full overflow-hidden border border-white/30">
+        <div id="distanceBar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-75" style="width: 100%;"></div>
+      </div>
+      <div class="text-center text-[11px] font-bold text-amber-200 mt-1.5">
+        ※ 画面のどこをタップ／長押し／連打しても巻けます！
+      </div>
+    </div>
+  </div>
+
+  <!-- 下部のさりげない操作ヒント（待機中） -->
+  <div id="tapHintFooter" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+    <div class="bg-slate-900/55 text-white text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full border border-white/40 backdrop-blur-sm">
+      👆 画面のどこでもタップ・長押しで遊べます
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
+    <div id="toastText" class="font-pop text-sm sm:text-lg text-white bg-slate-900/90 border-2 border-white rounded-2xl px-5 py-2.5 shadow-2xl text-center">
+      通知
+    </div>
+  </div>
+
+  <!-- 釣果リザルトモーダル -->
+  <div id="resultModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="resultCard" class="animate-card-zoom relative w-full max-w-sm rounded-3xl border-4 p-4 sm:p-5 shadow-2xl text-center">
+      <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 flex gap-1.5 whitespace-nowrap">
+        <span id="newDexBadge" class="hidden bg-emerald-500 text-white font-pop text-[11px] px-3 py-0.5 rounded-full border-2 border-white shadow">✨ 図鑑初ゲット!</span>
+        <span id="newRecordBadge" class="hidden bg-gradient-to-r from-red-500 to-orange-500 text-white font-pop text-[11px] px-3 py-0.5 rounded-full border-2 border-white shadow">🎉 自己ベスト!</span>
+      </div>
+
+      <div class="flex items-center justify-center gap-2 mb-1.5 mt-1">
+        <span id="resRarity" class="font-pop text-xs px-3 py-0.5 rounded-full text-white bg-slate-500 shadow">N</span>
+        <span id="resCategory" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/85 text-slate-700 border border-slate-300">グルメ</span>
+      </div>
+
+      <div class="relative w-36 h-36 sm:w-40 sm:h-40 mx-auto my-1.5 flex items-center justify-center bg-white/80 rounded-full border-4 border-white shadow-inner overflow-hidden">
+        <div id="resSvg" class="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center"></div>
+      </div>
+
+      <h2 id="resName" class="font-pop text-xl sm:text-2xl text-slate-800 leading-snug mt-1">ハンバーグ</h2>
+
+      <div class="grid grid-cols-3 gap-1.5 my-2.5 bg-white/85 rounded-2xl p-2 border border-white">
+        <div>
+          <div class="text-[10px] font-bold text-slate-500">サイズ</div>
+          <div id="resSize" class="font-pop text-sm sm:text-base text-orange-600">45.2 cm</div>
+        </div>
+        <div class="border-x border-slate-200">
+          <div class="text-[10px] font-bold text-slate-500">重さ目安</div>
+          <div id="resWeight" class="font-pop text-sm sm:text-base text-sky-600">2.1 kg</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold text-slate-500">獲得コイン</div>
+          <div id="resCoins" class="font-pop text-sm sm:text-base text-amber-600">+120</div>
+        </div>
+      </div>
+
+      <p id="resComment" class="text-xs font-bold text-slate-700 bg-white/70 rounded-xl px-3 py-2 mb-3">
+        「海の中でも肉汁たっぷり！」
+      </p>
+
+      <button id="btnCloseResult" class="btn-pop w-full bg-gradient-to-b from-sky-500 to-blue-600 text-white border-2 border-white rounded-2xl py-2.5 font-pop text-base sm:text-lg">
+        もう一回投げる！
+      </button>
+    </div>
+  </div>
+
+  <!-- ショップ（竿の強化）モーダル -->
+  <div id="shopModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border-4 border-amber-400 w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-yellow-400 to-amber-500 p-3.5 text-slate-900 flex justify-between items-center">
+        <h2 class="font-pop text-lg flex items-center gap-2">🛒 竿の強化ショップ</h2>
+        <button data-close="shopModal" class="bg-white/40 hover:bg-white/60 rounded-full w-8 h-8 font-black text-lg">×</button>
+      </div>
+      <div class="p-2.5 bg-amber-50 border-b border-amber-200 flex justify-between items-center text-sm font-black text-amber-900">
+        <span>所持コイン</span>
+        <span class="text-lg">💰 <span id="shopCoins">0</span></span>
+      </div>
+      <div id="shopList" class="p-3 overflow-y-auto custom-scroll space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ランキングモーダル（ワールド / フレンド切替） -->
+  <div id="rankingModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border-4 border-orange-400 w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-orange-400 to-red-500 p-3.5 text-white flex justify-between items-center">
+        <h2 class="font-pop text-lg flex items-center gap-2">🏆 デカモノランキング</h2>
+        <button data-close="rankingModal" class="bg-white/25 hover:bg-white/40 rounded-full w-8 h-8 font-black text-lg">×</button>
+      </div>
+      <div class="flex border-b border-slate-200 bg-orange-50 p-1.5 gap-1.5">
+        <button id="tabRankWorld" class="flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow">🌍 ワールドTOP10</button>
+        <button id="tabRankFriend" class="flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-white text-orange-600 border border-orange-200">👥 フレンド順位</button>
+      </div>
+      <div id="rankingList" class="p-3 overflow-y-auto custom-scroll flex-1 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- 図鑑モーダル（全40種・フィルター＆達成率バー） -->
+  <div id="dexModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border-4 border-emerald-400 w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-400 to-teal-600 p-3.5 text-white flex justify-between items-center">
+        <h2 class="font-pop text-lg flex items-center gap-2">📖 おったまげ図鑑（全40種）</h2>
+        <button data-close="dexModal" class="bg-white/25 hover:bg-white/40 rounded-full w-8 h-8 font-black text-lg">×</button>
+      </div>
+      <div class="p-3 bg-emerald-50 border-b border-emerald-200 space-y-2">
+        <div class="flex justify-between items-center text-xs sm:text-sm font-black text-emerald-900">
+          <span>達成率: <strong id="dexProgress">0 / 40</strong></span>
+          <span id="dexPercent" class="text-emerald-600">0%</span>
+        </div>
+        <div class="w-full h-3 bg-emerald-200/70 rounded-full overflow-hidden">
+          <div id="dexProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div class="flex gap-1.5">
+          <button data-dex-filter="all" class="dex-filter-btn flex-1 py-1 rounded-lg text-xs font-black bg-emerald-600 text-white">すべて</button>
+          <button data-dex-filter="caught" class="dex-filter-btn flex-1 py-1 rounded-lg text-xs font-black bg-white text-emerald-700 border border-emerald-300">発見済み</button>
+          <button data-dex-filter="uncaught" class="dex-filter-btn flex-1 py-1 rounded-lg text-xs font-black bg-white text-emerald-700 border border-emerald-300">未発見</button>
+        </div>
+      </div>
+      <div id="dexGrid" class="p-3 overflow-y-auto custom-scroll flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- フレンドモーダル -->
+  <div id="friendsModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border-4 border-pink-400 w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-pink-400 to-fuchsia-600 p-3.5 text-white flex justify-between items-center">
+        <h2 class="font-pop text-lg flex items-center gap-2">👥 フレンド管理</h2>
+        <button data-close="friendsModal" class="bg-white/25 hover:bg-white/40 rounded-full w-8 h-8 font-black text-lg">×</button>
+      </div>
+      <div class="p-3 bg-pink-50 border-b border-pink-200 space-y-2.5">
+        <div class="bg-white rounded-2xl p-2.5 border border-pink-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold text-slate-500">あなたのフレンドコード</div>
+            <div id="myFriendCode" class="font-pop text-base text-fuchsia-600 tracking-wider">OTTA-0000</div>
+          </div>
+          <button id="btnCopyCode" class="btn-pop bg-fuchsia-500 text-white text-xs font-black px-3 py-1.5 rounded-xl border border-white">コピー</button>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="inputFriendCode" type="text" placeholder="例: OTTA-1234" class="flex-1 px-3 py-2 rounded-xl border-2 border-pink-300 text-sm font-bold uppercase focus:outline-none focus:border-fuchsia-500" />
+          <button id="btnAddFriend" class="btn-pop bg-pink-500 text-white text-xs sm:text-sm font-black px-4 rounded-xl border border-white">追加</button>
+        </div>
+      </div>
+      <div class="px-3 pt-2 text-[11px] font-bold text-slate-500">登録済みフレンド</div>
+      <div id="friendsList" class="p-3 overflow-y-auto custom-scroll flex-1 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- セーブ・設定モーダル -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border-4 border-sky-400 w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-sky-500 to-blue-600 p-3.5 text-white flex justify-between items-center">
+        <h2 class="font-pop text-lg flex items-center gap-2">⚙️ セーブデータ・設定</h2>
+        <button data-close="settingsModal" class="bg-white/25 hover:bg-white/40 rounded-full w-8 h-8 font-black text-lg">×</button>
+      </div>
+      <div class="p-4 overflow-y-auto custom-scroll space-y-4">
+        <div>
+          <label class="text-xs font-black text-slate-600 block mb-1">プレイヤー名</label>
+          <div class="flex gap-2">
+            <input id="inputPlayerName" type="text" maxlength="12" class="flex-1 px-3 py-2 rounded-xl border-2 border-sky-300 font-bold text-sm focus:outline-none focus:border-sky-500" />
+            <button id="btnSaveName" class="btn-pop bg-sky-500 text-white font-black text-xs px-4 rounded-xl border border-white">保存</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 text-xs font-bold text-slate-700 space-y-1.5">
+          <div class="flex justify-between"><span>保存先ステータス</span><span id="saveStatusText" class="text-sky-600">ローカル保存中</span></div>
+          <div class="flex justify-between"><span>フレンドコード</span><span id="setFriendCode" class="font-mono text-fuchsia-600">---</span></div>
+          <div class="flex justify-between"><span>累計釣果</span><span id="setTotalCatches">0</span></div>
+          <div class="flex justify-between"><span>図鑑コンプ</span><span id="setDexCount">0 / 40</span></div>
+          <div class="flex justify-between"><span>最大サイズ</span><span id="setBestSize">---</span></div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <button id="btnResetConfirm" class="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border-2 border-red-200 font-black text-xs">
+            セーブデータをリセットする
+          </button>
+          <div id="resetConfirmBox" class="hidden mt-2 p-2.5 bg-red-50 border-2 border-red-400 rounded-xl text-center space-y-2">
+            <div class="text-xs font-black text-red-700">本当にすべてのデータを初期化しますか？</div>
+            <div class="flex gap-2 justify-center">
+              <button id="btnResetYes" class="bg-red-600 text-white text-xs font-black px-4 py-1.5 rounded-lg">はい、消去</button>
+              <button id="btnResetNo" class="bg-white text-slate-700 border border-slate-300 text-xs font-black px-4 py-1.5 rounded-lg">キャンセル</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+  import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+  // =========================================================
+  // 1. Firebase 初期化（環境変数があれば接続、無ければローカルフォールバック）
+  // =========================================================
+  const appId = typeof __app_id !== 'undefined' ? __app_id : 'ottamage-fishing-dx';
+  let db = null;
+  let auth = null;
+  let fbUser = null;
+  let isOnline = false;
+
+  async function initFirebase() {
+    try {
+      if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+      const firebaseConfig = JSON.parse(__firebase_config);
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(auth, __initial_auth_token);
+      } else {
+        await signInAnonymously(auth);
+      }
+      fbUser = auth.currentUser;
+      if (fbUser) {
+        isOnline = true;
+        updateOnlineBadge(true);
+        await syncLoadFromCloud();
+        subscribeWorldData();
+      }
+    } catch (e) {
+      isOnline = false;
+      updateOnlineBadge(false);
+    }
+  }
+
+  function updateOnlineBadge(online) {
+    const badge = document.getElementById('onlineBadge');
+    const status = document.getElementById('saveStatusText');
+    if (online) {
+      badge.textContent = 'ONLINE';
+      badge.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500 text-white';
+      if (status) status.textContent = 'クラウド＆ローカル同期中';
+    } else {
+      badge.textContent = 'OFFLINE';
+      badge.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600';
+      if (status) status.textContent = 'ローカル保存モード';
+    }
+  }
+
+  // =========================================================
+  // 2. サウンドシステム (Web Audio API)
+  // =========================================================
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, type = 'sine', duration = 0.14, gainVal = 0.11, endFreq = null, delay = 0) {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      const t = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+      gain.gain.setValueAtTime(gainVal, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + duration);
+    } catch (e) {}
+  }
+
+  const SFX = {
+    cast() { playTone(320, 'triangle', 0.18, 0.15, 820); },
+    splash() {
+      playTone(180, 'sawtooth', 0.2, 0.08, 60);
+      playTone(440, 'sine', 0.15, 0.06, 120, 0.04);
+    },
+    bite() {
+      playTone(920, 'square', 0.08, 0.12, 1240, 0);
+      playTone(1360, 'square', 0.14, 0.14, 1620, 0.09);
+    },
+    reelTick() { playTone(600 + Math.random() * 140, 'triangle', 0.035, 0.05, 420); },
+    snap() { playTone(260, 'sawtooth', 0.3, 0.18, 55); },
+    coin() {
+      playTone(987, 'sine', 0.08, 0.12, 1318, 0);
+      playTone(1318, 'sine', 0.16, 0.12, 1568, 0.07);
+    },
+    catchFanfare(rarity) {
+      if (rarity === 'UR' || rarity === 'SSR') {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 'triangle', 0.26, 0.15, f, i * 0.08));
+      } else if (rarity === 'SR') {
+        [440, 554, 659, 880].forEach((f, i) => playTone(f, 'triangle', 0.2, 0.13, f, i * 0.07));
+      } else {
+        playTone(320, 'sine', 0.14, 0.15, 640, 0);
+        playTone(540, 'sine', 0.18, 0.13, 440, 0.13);
+      }
+    }
+  };
+
+  // =========================================================
+  // 3. カスタムSVGイラスト（全40種用）
+  // =========================================================
+  function makeSvg(body) {
+    return `<svg viewBox="0 0 120 120" class="w-full h-full">${body}</svg>`;
+  }
+
+  const ICONS = {
+    // [魚・海] 10種
+    aji: makeSvg(`<path d="M12 60 Q48 34 90 54 L108 40 L102 60 L108 80 L90 66 Q48 86 12 60 Z" fill="#60a5fa" stroke="#1e3a8a" stroke-width="4"/><path d="M22 60 Q50 74 86 64 L86 60 Q50 64 22 60 Z" fill="#f8fafc"/><circle cx="28" cy="55" r="4" fill="#0f172a"/>`),
+    octopus: makeSvg(`<circle cx="60" cy="46" r="26" fill="#f43f5e" stroke="#9f1239" stroke-width="4"/><path d="M36 66 Q24 88 18 102 M48 70 Q44 94 38 106 M60 72 Q60 96 60 108 M72 70 Q76 94 82 106 M84 66 Q96 88 102 102" stroke="#f43f5e" stroke-width="8" stroke-linecap="round" fill="none"/><circle cx="50" cy="48" r="5" fill="#fff"/><circle cx="50" cy="48" r="2.5" fill="#000"/><circle cx="70" cy="48" r="5" fill="#fff"/><circle cx="70" cy="48" r="2.5" fill="#000"/>`),
+    shark: makeSvg(`<path d="M8 62 Q46 28 92 54 L114 34 L104 62 L114 86 L92 70 Q46 92 8 62 Z" fill="#64748b" stroke="#1e293b" stroke-width="4"/><path d="M50 38 L64 12 L74 40 Z" fill="#64748b" stroke="#1e293b" stroke-width="4"/><path d="M24 68 L30 62 L36 68 L42 62 L48 68" stroke="#fff" stroke-width="3" fill="none"/><circle cx="28" cy="52" r="3.5" fill="#000"/>`),
+    sunfish: makeSvg(`<circle cx="58" cy="60" r="36" fill="#94a3b8" stroke="#334155" stroke-width="4"/><path d="M52 24 L60 4 L68 24 Z M52 96 L60 116 L68 96 Z" fill="#64748b" stroke="#334155" stroke-width="3"/><circle cx="38" cy="54" r="5" fill="#fff"/><circle cx="37" cy="54" r="2.5" fill="#000"/><path d="M22 60 Q28 66 34 62" stroke="#334155" stroke-width="3" fill="none"/>`),
+    tuna: makeSvg(`<path d="M8 60 Q42 22 92 48 L114 28 L102 60 L114 92 L92 72 Q42 98 8 60 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="4"/><path d="M16 62 Q48 86 90 68 L90 58 Q48 64 16 62 Z" fill="#e2e8f0"/><path d="M56 38 L66 22 L70 40 Z" fill="#facc15"/><circle cx="28" cy="54" r="4" fill="#fff"/><circle cx="27" cy="54" r="2" fill="#000"/>`),
+    mendako: makeSvg(`<path d="M22 72 Q22 30 60 30 Q98 30 98 72 Q98 88 82 88 L72 80 L60 88 L48 80 L38 88 Q22 88 22 72 Z" fill="#fb923c" stroke="#c2410c" stroke-width="4"/><ellipse cx="26" cy="48" rx="10" ry="6" transform="rotate(-30 26 48)" fill="#fb923c" stroke="#c2410c" stroke-width="3"/><ellipse cx="94" cy="48" rx="10" ry="6" transform="rotate(30 94 48)" fill="#fb923c" stroke="#c2410c" stroke-width="3"/><circle cx="48" cy="60" r="4.5" fill="#0f172a"/><circle cx="72" cy="60" r="4.5" fill="#0f172a"/>`),
+    oarfish: makeSvg(`<path d="M14 78 Q38 22 62 60 T106 38" stroke="#e2e8f0" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M14 78 Q38 22 62 60 T106 38" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M20 66 Q16 42 28 32 M30 56 Q34 32 46 28" stroke="#ef4444" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="18" cy="74" r="4" fill="#000"/>`),
+    coelacanth: makeSvg(`<path d="M12 60 Q48 26 94 50 L114 36 L108 60 L114 84 L94 70 Q48 94 12 60 Z" fill="#334155" stroke="#0f172a" stroke-width="4"/><circle cx="42" cy="54" r="3" fill="#94a3b8"/><circle cx="56" cy="48" r="3" fill="#94a3b8"/><circle cx="64" cy="62" r="3" fill="#94a3b8"/><circle cx="78" cy="56" r="3" fill="#94a3b8"/><circle cx="26" cy="52" r="4" fill="#fde047"/>`),
+    squid: makeSvg(`<path d="M60 12 L84 44 L76 74 L44 74 L36 44 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/><path d="M46 74 Q38 96 28 106 M56 74 Q54 98 48 108 M64 74 Q68 98 74 108 M74 74 Q82 96 92 106" stroke="#ef4444" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="50" cy="58" r="5" fill="#fff"/><circle cx="50" cy="58" r="2.5" fill="#000"/><circle cx="70" cy="58" r="5" fill="#fff"/><circle cx="70" cy="58" r="2.5" fill="#000"/>`),
+    goldwhale: makeSvg(`<path d="M14 68 Q18 28 66 34 Q96 38 102 68 L116 54 L112 72 L116 86 L98 78 Q60 96 14 68 Z" fill="#facc15" stroke="#a16207" stroke-width="4"/><path d="M42 26 Q38 12 28 14 M42 26 Q48 12 58 14" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="34" cy="56" r="4" fill="#0f172a"/>`),
+
+    // [グルメ] 10種
+    hamburger: makeSvg(`<ellipse cx="60" cy="86" rx="44" ry="14" fill="#d97706" stroke="#78350f" stroke-width="4"/><rect x="14" y="66" width="92" height="16" rx="8" fill="#7c2d12" stroke="#451a03" stroke-width="3"/><path d="M14 66 L36 66 L50 80 L64 66 L82 66 L94 78 L106 66 Z" fill="#facc15"/><path d="M14 62 Q28 50 42 62 T70 62 T98 62 L106 66 L14 66 Z" fill="#22c55e"/><path d="M16 56 Q16 20 60 20 Q104 20 104 56 Z" fill="#f59e0b" stroke="#78350f" stroke-width="4"/>`),
+    ramen: makeSvg(`<path d="M16 54 Q18 102 60 102 Q102 102 104 54 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/><ellipse cx="60" cy="54" rx="44" ry="14" fill="#fde68a" stroke="#7f1d1d" stroke-width="4"/><ellipse cx="60" cy="54" rx="38" ry="10" fill="#d97706"/><circle cx="42" cy="51" r="9" fill="#fbcfe8" stroke="#ec4899" stroke-width="2"/><ellipse cx="76" cy="49" rx="11" ry="6" fill="#fef3c7" stroke="#92400e" stroke-width="2"/><path d="M45 36 Q40 24 46 14 M62 34 Q57 22 63 12 M78 36 Q73 24 79 14" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" fill="none"/>`),
+    katsudon: makeSvg(`<path d="M18 58 Q20 102 60 102 Q100 102 102 58 Z" fill="#1e293b" stroke="#0f172a" stroke-width="4"/><ellipse cx="60" cy="56" rx="42" ry="16" fill="#fde047" stroke="#ca8a04" stroke-width="3"/><rect x="28" y="42" width="64" height="22" rx="8" fill="#b45309" stroke="#78350f" stroke-width="3"/><path d="M40 42 L40 64 M54 42 L54 64 M68 42 L68 64 M82 42 L82 64" stroke="#451a03" stroke-width="3"/>`),
+    jiro: makeSvg(`<path d="M18 68 Q20 106 60 106 Q100 106 102 68 Z" fill="#334155" stroke="#0f172a" stroke-width="4"/><path d="M22 68 Q34 18 60 18 Q86 18 98 68 Z" fill="#fef9c3" stroke="#ca8a04" stroke-width="3"/><path d="M36 52 Q60 40 84 52" stroke="#22c55e" stroke-width="6" fill="none"/><circle cx="76" cy="56" r="10" fill="#fef08a" stroke="#a16207" stroke-width="2"/><ellipse cx="38" cy="58" rx="14" ry="8" fill="#92400e"/>`),
+    sushitower: makeSvg(`<rect x="24" y="84" width="72" height="16" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="24" y="74" width="72" height="12" rx="6" fill="#fb7185"/><rect x="30" y="58" width="60" height="16" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="30" y="48" width="60" height="12" rx="6" fill="#facc15"/><rect x="36" y="32" width="48" height="16" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="36" y="22" width="48" height="12" rx="6" fill="#fb923c"/>`),
+    takoyaki: makeSvg(`<path d="M12 68 Q60 98 108 68 L98 54 Q60 72 22 54 Z" fill="#d97706" stroke="#78350f" stroke-width="4"/><circle cx="38" cy="54" r="13" fill="#fde68a" stroke="#b45309" stroke-width="3"/><circle cx="60" cy="48" r="13" fill="#fde68a" stroke="#b45309" stroke-width="3"/><circle cx="82" cy="54" r="13" fill="#fde68a" stroke="#b45309" stroke-width="3"/><circle cx="38" cy="48" r="8" fill="#7c2d12"/><circle cx="60" cy="42" r="8" fill="#7c2d12"/><circle cx="82" cy="48" r="8" fill="#7c2d12"/>`),
+    softcream: makeSvg(`<path d="M40 62 L60 110 L80 62 Z" fill="#d97706" stroke="#78350f" stroke-width="4"/><ellipse cx="60" cy="58" rx="28" ry="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/><ellipse cx="60" cy="44" rx="22" ry="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/><ellipse cx="60" cy="30" rx="15" ry="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/><path d="M60 22 Q64 10 70 16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>`),
+    melonpan: makeSvg(`<circle cx="60" cy="60" r="42" fill="#fbbf24" stroke="#92400e" stroke-width="4"/><path d="M30 40 L90 40 M24 60 L96 60 M30 80 L90 80 M40 24 L40 96 M60 18 L60 102 M80 24 L80 96" stroke="#b45309" stroke-width="3"/>`),
+    omurice: makeSvg(`<ellipse cx="60" cy="70" rx="48" ry="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/><ellipse cx="60" cy="64" rx="38" ry="20" fill="#facc15" stroke="#ca8a04" stroke-width="3"/><path d="M38 64 Q48 54 58 64 T78 64" stroke="#ef4444" stroke-width="5" stroke-linecap="round" fill="none"/>`),
+    curry: makeSvg(`<ellipse cx="60" cy="68" rx="48" ry="28" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/><path d="M16 68 Q60 94 104 68 Q104 54 60 54 Q60 66 16 68 Z" fill="#92400e"/><path d="M20 62 Q40 42 62 56 L62 66 Q38 74 20 62 Z" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/><circle cx="78" cy="66" r="4" fill="#fb923c"/><circle cx="66" cy="74" r="4" fill="#fde047"/>`),
+
+    // [家具・家電・日用品] 10種
+    boot: makeSvg(`<path d="M36 22 L66 22 L66 70 L98 76 Q106 78 106 90 L106 98 L30 98 L30 82 L36 82 Z" fill="#78350f" stroke="#451a03" stroke-width="4"/><rect x="30" y="92" width="76" height="8" rx="3" fill="#1e293b"/>`),
+    tire: makeSvg(`<circle cx="60" cy="60" r="42" fill="#1e293b" stroke="#0f172a" stroke-width="4"/><circle cx="60" cy="60" r="20" fill="#cbd5e1" stroke="#475569" stroke-width="4"/><circle cx="60" cy="60" r="7" fill="#334155"/>`),
+    tv: makeSvg(`<path d="M40 34 L26 14 M80 34 L94 14" stroke="#475569" stroke-width="4" stroke-linecap="round"/><rect x="16" y="34" width="88" height="64" rx="10" fill="#92400e" stroke="#451a03" stroke-width="4"/><rect x="24" y="42" width="56" height="48" rx="6" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/><circle cx="92" cy="54" r="5" fill="#cbd5e1"/><circle cx="92" cy="72" r="5" fill="#cbd5e1"/>`),
+    washer: makeSvg(`<rect x="24" y="16" width="72" height="88" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="4"/><rect x="24" y="16" width="72" height="18" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="3"/><circle cx="60" cy="64" r="24" fill="#38bdf8" stroke="#334155" stroke-width="6"/><circle cx="60" cy="64" r="14" fill="#bae6fd" opacity="0.6"/>`),
+    massage: makeSvg(`<rect x="30" y="18" width="42" height="64" rx="12" fill="#1e293b" stroke="#0f172a" stroke-width="4"/><rect x="44" y="64" width="52" height="24" rx="10" fill="#334155" stroke="#0f172a" stroke-width="4"/><rect x="78" y="84" width="22" height="20" rx="6" fill="#1e293b"/>`),
+    gamingchair: makeSvg(`<path d="M42 14 L78 14 L84 68 L36 68 Z" fill="#ef4444" stroke="#0f172a" stroke-width="4"/><rect x="28" y="66" width="64" height="16" rx="6" fill="#1e293b"/><rect x="56" y="82" width="8" height="18" fill="#475569"/><path d="M28 100 L92 100" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>`),
+    randoseru: makeSvg(`<rect x="28" y="20" width="64" height="82" rx="16" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/><path d="M28 36 Q60 22 92 36 L92 78 Q60 92 28 78 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="3"/><circle cx="60" cy="82" r="6" fill="#facc15"/>`),
+    safe: makeSvg(`<rect x="20" y="22" width="80" height="76" rx="8" fill="#475569" stroke="#0f172a" stroke-width="4"/><rect x="30" y="32" width="60" height="56" rx="4" fill="#64748b" stroke="#1e293b" stroke-width="3"/><circle cx="60" cy="60" r="14" fill="#cbd5e1" stroke="#1e293b" stroke-width="3"/><rect x="80" y="54" width="8" height="16" rx="2" fill="#facc15"/>`),
+    toilet: makeSvg(`<rect x="26" y="18" width="32" height="44" rx="5" fill="#fbbf24" stroke="#92400e" stroke-width="4"/><path d="M48 62 L94 62 Q94 90 66 92 L66 104 L36 104 L36 92 Q48 80 48 62 Z" fill="#f59e0b" stroke="#92400e" stroke-width="4"/><ellipse cx="70" cy="58" rx="26" ry="6" fill="#fef08a" stroke="#92400e" stroke-width="3"/>`),
+    keitruck: makeSvg(`<rect x="14" y="54" width="46" height="28" rx="3" fill="#f8fafc" stroke="#334155" stroke-width="4"/><path d="M60 40 L92 40 L102 62 L102 82 L60 82 Z" fill="#f8fafc" stroke="#334155" stroke-width="4"/><rect x="68" y="46" width="22" height="14" fill="#38bdf8"/><circle cx="32" cy="84" r="11" fill="#1e293b"/><circle cx="84" cy="84" r="11" fill="#1e293b"/>`),
+
+    // [お宝・UMA・ネタ] 10種
+    can: makeSvg(`<rect x="38" y="24" width="44" height="72" rx="6" fill="#94a3b8" stroke="#334155" stroke-width="4"/><ellipse cx="60" cy="24" rx="22" ry="6" fill="#cbd5e1" stroke="#334155" stroke-width="3"/><path d="M38 56 Q60 46 82 56 L82 68 Q60 78 38 68 Z" fill="#38bdf8"/>`),
+    treasure: makeSvg(`<rect x="20" y="46" width="80" height="52" rx="6" fill="#92400e" stroke="#451a03" stroke-width="4"/><path d="M20 46 Q60 18 100 46 Z" fill="#b45309" stroke="#451a03" stroke-width="4"/><rect x="20" y="44" width="80" height="10" fill="#facc15"/><rect x="52" y="42" width="16" height="18" rx="3" fill="#fde047" stroke="#78350f" stroke-width="3"/>`),
+    sword: makeSvg(`<path d="M60 10 L72 28 L66 76 L54 76 L48 28 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="3"/><rect x="34" y="74" width="52" height="10" rx="4" fill="#facc15" stroke="#92400e" stroke-width="3"/><rect x="54" y="84" width="12" height="24" rx="3" fill="#7c2d12"/><circle cx="60" cy="108" r="6" fill="#facc15"/>`),
+    piggybank: makeSvg(`<ellipse cx="60" cy="66" rx="38" ry="28" fill="#f472b6" stroke="#9d174d" stroke-width="4"/><rect x="50" y="34" width="20" height="6" rx="2" fill="#451a03"/><circle cx="38" cy="58" r="3.5" fill="#000"/><ellipse cx="22" cy="68" rx="8" ry="10" fill="#fbcfe8" stroke="#9d174d" stroke-width="3"/>`),
+    ufo: makeSvg(`<path d="M36 52 Q60 18 84 52 Z" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/><ellipse cx="60" cy="60" rx="48" ry="16" fill="#94a3b8" stroke="#1e293b" stroke-width="4"/><circle cx="34" cy="62" r="4" fill="#facc15"/><circle cx="60" cy="66" r="4" fill="#4ade80"/><circle cx="86" cy="62" r="4" fill="#f43f5e"/>`),
+    nessie: makeSvg(`<path d="M22 92 Q36 52 56 64 Q76 76 82 28 Q84 18 96 22" stroke="#10b981" stroke-width="18" stroke-linecap="round" fill="none"/><circle cx="88" cy="22" r="3" fill="#000"/><path d="M10 92 Q60 102 110 92" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" fill="none"/>`),
+    moai: makeSvg(`<path d="M38 18 L82 18 L88 102 L32 102 Z" fill="#94a3b8" stroke="#334155" stroke-width="4"/><path d="M44 40 L76 40 L76 52 L64 52 L66 76 L54 76 L56 52 L44 52 Z" fill="#64748b"/><rect x="46" y="84" width="28" height="6" rx="2" fill="#334155"/>`),
+    marsrock: makeSvg(`<path d="M28 84 L18 52 L44 26 L86 24 L104 58 L84 94 L42 96 Z" fill="#ea580c" stroke="#7c2d12" stroke-width="4"/><circle cx="52" cy="52" r="8" fill="#9a3412"/><circle cx="76" cy="68" r="6" fill="#9a3412"/>`),
+    meteor: makeSvg(`<path d="M20 100 L66 36" stroke="#fb923c" stroke-width="26" stroke-linecap="round" opacity="0.5"/><circle cx="70" cy="48" r="24" fill="#475569" stroke="#0f172a" stroke-width="4"/><circle cx="62" cy="42" r="5" fill="#1e293b"/><circle cx="78" cy="56" r="4" fill="#1e293b"/>`),
+    tutankhamun: makeSvg(`<path d="M24 98 L30 34 Q60 12 90 34 L96 98 Z" fill="#facc15" stroke="#92400e" stroke-width="4"/><path d="M30 46 L90 46 M28 60 L92 60 M26 74 L94 74" stroke="#1d4ed8" stroke-width="5"/><ellipse cx="60" cy="60" rx="22" ry="28" fill="#fde047" stroke="#92400e" stroke-width="3"/><circle cx="51" cy="54" r="3" fill="#000"/><circle cx="69" cy="54" r="3" fill="#000"/>`)
+  };
+
+  // =========================================================
+  // 4. 全40種類の獲物データベース
+  // =========================================================
+  const CATCH_POOL = [
+    // [魚・海] 10
+    { id: 'aji', name: 'アジ', category: '魚・海', rarity: 'N', prob: 18, minCm: 15, maxCm: 48, baseKg: 0.4, coins: 40, icon: 'aji', comment: 'なめろうにすると最高。' },
+    { id: 'octopus', name: 'タコ', category: '魚・海', rarity: 'N', prob: 15, minCm: 25, maxCm: 95, baseKg: 1.5, coins: 60, icon: 'octopus', comment: '吸盤で釣り糸に張り付いてた。' },
+    { id: 'mendako', name: 'メンダコ', category: '魚・海', rarity: 'R', prob: 10, minCm: 18, maxCm: 55, baseKg: 0.6, coins: 120, icon: 'mendako', comment: '深海から来た癒やし系アイドル。' },
+    { id: 'sunfish', name: 'マンボウ', category: '魚・海', rarity: 'SR', prob: 6, minCm: 120, maxCm: 320, baseKg: 350, coins: 260, icon: 'sunfish', comment: '驚かせるとすぐ昇天しそうなので優しく扱おう。' },
+    { id: 'tuna', name: 'マグロ', category: '魚・海', rarity: 'SR', prob: 6, minCm: 140, maxCm: 310, baseKg: 180, coins: 300, icon: 'tuna', comment: '寿司屋が泣いて喜ぶ特上サイズ！' },
+    { id: 'shark', name: 'ホオジロザメ', category: '魚・海', rarity: 'SSR', prob: 3.5, minCm: 260, maxCm: 620, baseKg: 650, coins: 550, icon: 'shark', comment: 'おったまげた！よく糸が持ったな！' },
+    { id: 'oarfish', name: 'リュウグウノツカイ', category: '魚・海', rarity: 'SSR', prob: 3.2, minCm: 320, maxCm: 750, baseKg: 140, coins: 580, icon: 'oarfish', comment: '伝説の深海魚！いいことあるかも。' },
+    { id: 'coelacanth', name: 'シーラカンス', category: '魚・海', rarity: 'SSR', prob: 3.0, minCm: 150, maxCm: 260, baseKg: 95, coins: 600, icon: 'coelacanth', comment: '生きた化石！博物館から電話が鳴り止まない。' },
+    { id: 'squid', name: 'ダイオウイカ', category: '魚・海', rarity: 'SSR', prob: 3.0, minCm: 300, maxCm: 800, baseKg: 260, coins: 620, icon: 'squid', comment: 'スルメにしたら10年分くらいあるぞ。' },
+    { id: 'goldwhale', name: '黄金のクジラ', category: '魚・海', rarity: 'UR', prob: 1.0, minCm: 800, maxCm: 1600, baseKg: 9500, coins: 2200, icon: 'goldwhale', comment: '海がまぶしく光っている！神話級の超巨大生物！' },
+
+    // [グルメ] 10
+    { id: 'hamburger', name: 'ハンバーグ', category: 'グルメ', rarity: 'R', prob: 12, minCm: 18, maxCm: 85, baseKg: 1.2, coins: 110, icon: 'hamburger', comment: '海の中でも肉汁ジュワ〜ッ！' },
+    { id: 'ramen', name: '味噌ラーメン', category: 'グルメ', rarity: 'R', prob: 11, minCm: 22, maxCm: 78, baseKg: 2.0, coins: 120, icon: 'ramen', comment: 'どんぶりごと釣れた。海塩仕立て。' },
+    { id: 'katsudon', name: '特大カツ丼', category: 'グルメ', rarity: 'R', prob: 10, minCm: 24, maxCm: 80, baseKg: 2.4, coins: 130, icon: 'katsudon', comment: '勝負に勝ちたい時に釣れる縁起物。' },
+    { id: 'jiro', name: '二郎系マシマシ', category: 'グルメ', rarity: 'SR', prob: 6.5, minCm: 30, maxCm: 110, baseKg: 4.5, coins: 240, icon: 'jiro', comment: 'ニンニクヤサイアブラカラメ…海から来た！' },
+    { id: 'sushitower', name: '寿司タワー', category: 'グルメ', rarity: 'SR', prob: 6, minCm: 40, maxCm: 150, baseKg: 5.0, coins: 280, icon: 'sushitower', comment: '崩れずに釣り上げたバランス感覚がすごい。' },
+    { id: 'takoyaki', name: 'たこ焼き舟盛り', category: 'グルメ', rarity: 'N', prob: 14, minCm: 20, maxCm: 65, baseKg: 0.9, coins: 70, icon: 'takoyaki', comment: 'ソースの香りが海風に負けていない。' },
+    { id: 'softcream', name: '巨大ソフトクリーム', category: 'グルメ', rarity: 'R', prob: 10, minCm: 30, maxCm: 140, baseKg: 1.8, coins: 115, icon: 'softcream', comment: 'なぜか溶けていない不思議スイーツ。' },
+    { id: 'melonpan', name: '超特大メロンパン', category: 'グルメ', rarity: 'R', prob: 10, minCm: 25, maxCm: 95, baseKg: 1.1, coins: 105, icon: 'melonpan', comment: '外はサクサク、中は海水しっとり。' },
+    { id: 'omurice', name: 'オムライス', category: 'グルメ', rarity: 'R', prob: 10, minCm: 22, maxCm: 75, baseKg: 1.4, coins: 115, icon: 'omurice', comment: 'ケチャップで「おったまげ」と書いてある。' },
+    { id: 'curry', name: 'カレーライス', category: 'グルメ', rarity: 'N', prob: 14, minCm: 24, maxCm: 72, baseKg: 1.5, coins: 75, icon: 'curry', comment: '昨日から海で煮込まれてた熟成カレー。' },
+
+    // [家具・家電・日用品] 10
+    { id: 'boot', name: '長靴', category: '家具・家電', rarity: 'N', prob: 18, minCm: 24, maxCm: 52, baseKg: 0.8, coins: 35, icon: 'boot', comment: '釣りの定番。もう片方はどこ？' },
+    { id: 'tire', name: 'タイヤ', category: '家具・家電', rarity: 'N', prob: 16, minCm: 55, maxCm: 130, baseKg: 12, coins: 45, icon: 'tire', comment: '溝がまだ残っていて使えそう。' },
+    { id: 'tv', name: '昭和のブラウン管テレビ', category: '家具・家電', rarity: 'SR', prob: 6, minCm: 50, maxCm: 115, baseKg: 28, coins: 250, icon: 'tv', comment: '斜め45度から叩くと映るらしい。' },
+    { id: 'washer', name: 'ドラム式洗濯機', category: '家具・家電', rarity: 'SR', prob: 5.5, minCm: 80, maxCm: 145, baseKg: 78, coins: 310, icon: 'washer', comment: '海の汚れまで自動で落としてくれそう。' },
+    { id: 'massage', name: 'マッサージチェア', category: '家具・家電', rarity: 'SSR', prob: 3.2, minCm: 110, maxCm: 195, baseKg: 95, coins: 540, icon: 'massage', comment: '釣りの疲れをその場で揉みほぐそう。' },
+    { id: 'gamingchair', name: 'ゲーミングチェア', category: '家具・家電', rarity: 'SR', prob: 6, minCm: 110, maxCm: 165, baseKg: 24, coins: 270, icon: 'gamingchair', comment: 'これがあれば釣りの腕も3倍になる？' },
+    { id: 'randoseru', name: 'ランドセル', category: '家具・家電', rarity: 'R', prob: 10, minCm: 32, maxCm: 58, baseKg: 1.8, coins: 125, icon: 'randoseru', comment: '中に100点のテストが入っていた！' },
+    { id: 'safe', name: '金庫', category: '家具・家電', rarity: 'SSR', prob: 3.0, minCm: 65, maxCm: 140, baseKg: 160, coins: 640, icon: 'safe', comment: 'ダイヤルを回す音がドキドキする。' },
+    { id: 'toilet', name: '黄金の洋式トイレ', category: '家具・家電', rarity: 'UR', prob: 1.2, minCm: 95, maxCm: 185, baseKg: 120, coins: 1800, icon: 'toilet', comment: 'まぶしすぎる！座ると金運が爆上がり！' },
+    { id: 'keitruck', name: '軽トラ', category: '家具・家電', rarity: 'UR', prob: 1.1, minCm: 320, maxCm: 480, baseKg: 750, coins: 2000, icon: 'keitruck', comment: '荷台に魚を積んでそのまま出荷できるぞ！' },
+
+    // [お宝・UMA・ネタ] 10
+    { id: 'can', name: '空き缶', category: 'お宝・UMA', rarity: 'N', prob: 20, minCm: 10, maxCm: 28, baseKg: 0.2, coins: 25, icon: 'can', comment: 'ゴミは持ち帰りましょう。' },
+    { id: 'treasure', name: '宝箱', category: 'お宝・UMA', rarity: 'SSR', prob: 3.5, minCm: 60, maxCm: 145, baseKg: 65, coins: 700, icon: 'treasure', comment: 'ザクザクの金貨とロマンが詰まってる！' },
+    { id: 'sword', name: '伝説の勇者の剣', category: 'お宝・UMA', rarity: 'UR', prob: 1.2, minCm: 110, maxCm: 220, baseKg: 18, coins: 1700, icon: 'sword', comment: '抜いた瞬間、空からファンファーレが！' },
+    { id: 'piggybank', name: '全額入り貯金箱', category: 'お宝・UMA', rarity: 'SR', prob: 6, minCm: 20, maxCm: 65, baseKg: 6.5, coins: 420, icon: 'piggybank', comment: 'ズッシリ重い！500円玉がぎっしり！' },
+    { id: 'ufo', name: 'UFO', category: 'お宝・UMA', rarity: 'UR', prob: 1.0, minCm: 280, maxCm: 750, baseKg: 980, coins: 2300, icon: 'ufo', comment: 'キャトルミューティレーションされる前に撮影！' },
+    { id: 'nessie', name: 'ネッシー', category: 'お宝・UMA', rarity: 'UR', prob: 1.0, minCm: 450, maxCm: 1100, baseKg: 1800, coins: 2400, icon: 'nessie', comment: '海でも泳げたのか！歴史的スクープ！' },
+    { id: 'moai', name: 'モアイ像', category: 'お宝・UMA', rarity: 'SSR', prob: 2.8, minCm: 180, maxCm: 420, baseKg: 820, coins: 680, icon: 'moai', comment: 'ずっとこっちを見てくる。' },
+    { id: 'marsrock', name: '火星の石', category: 'お宝・UMA', rarity: 'SR', prob: 5.5, minCm: 25, maxCm: 95, baseKg: 14, coins: 320, icon: 'marsrock', comment: 'なぜ海の底に落ちていたのか謎。' },
+    { id: 'meteor', name: '隕石', category: 'お宝・UMA', rarity: 'SSR', prob: 3.0, minCm: 65, maxCm: 210, baseKg: 340, coins: 660, icon: 'meteor', comment: 'まだちょっとあったかい。' },
+    { id: 'tutankhamun', name: 'ツタンカーメンのマスク', category: 'お宝・UMA', rarity: 'UR', prob: 1.1, minCm: 55, maxCm: 135, baseKg: 28, coins: 1900, icon: 'tutankhamun', comment: '歴史の教科書に載るレベルのおったまげ！' }
+  ];
+
+  const RARITY_COLOR = {
+    N: 'bg-slate-500',
+    R: 'bg-sky-500',
+    SR: 'bg-purple-600',
+    SSR: 'bg-amber-500',
+    UR: 'bg-gradient-to-r from-pink-500 via-yellow-500 to-cyan-500'
+  };
+
+  // ライバルNPC
+  const RIVALS = [
+    { name: '伝説のギャル', code: 'OTTA-GAL1', bestItem: '黄金のクジラ', bestSize: 1240.5, rarity: 'UR', isNpc: true },
+    { name: '港のオヤジ', code: 'OTTA-OYAJ', bestItem: 'ダイオウイカ', bestSize: 710.2, rarity: 'SSR', isNpc: true },
+    { name: 'UMAハンター', code: 'OTTA-UMA9', bestItem: 'ネッシー', bestSize: 890.0, rarity: 'UR', isNpc: true },
+    { name: 'ラーメン職人', code: 'OTTA-MEN8', bestItem: '二郎系マシマシ', bestSize: 105.4, rarity: 'SR', isNpc: true },
+    { name: 'ハンバーグ師匠', code: 'OTTA-肉77', bestItem: 'ハンバーグ', bestSize: 81.2, rarity: 'R', isNpc: true }
+  ];
+
+  // =========================================================
+  // 5. セーブデータ管理（localStorage + Firestore）
+  // =========================================================
+  const STORAGE_KEY = 'ottamage_dx_save_v1';
+
+  function genFriendCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return 'OTTA-' + s;
+  }
+
+  function createDefaultSave() {
+    return {
+      playerName: '釣り人' + Math.floor(100 + Math.random() * 899),
+      friendCode: genFriendCode(),
+      coins: 0,
+      totalCatches: 0,
+      bestSize: 0,
+      bestItem: '',
+      bestRarity: 'N',
+      rodLevels: { cast: 1, luck: 1, reel: 1 },
+      dex: {},      // { itemId: { count, bestSize } }
+      friends: ['OTTA-GAL1', 'OTTA-OYAJ'] // デフォルトでモック友達を2人追加
+    };
+  }
+
+  let saveData = createDefaultSave();
+  let worldPlayers = []; // クラウドから取得したプレイヤー一覧
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        saveData = { ...createDefaultSave(), ...JSON.parse(raw) };
+      }
+    } catch (e) {}
+    updateHud();
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+  }
+
+  async function saveAll() {
+    saveLocal();
+    updateHud();
+    if (!isOnline || !db || !fbUser) return;
+    try {
+      // プライベートセーブ
+      await setDoc(doc(db, 'artifacts', appId, 'users', fbUser.uid, 'profile', 'main'), saveData);
+      // 公開ランキング＆フレンド参照用データ
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', saveData.friendCode), {
+        uid: fbUser.uid,
+        name: saveData.playerName,
+        code: saveData.friendCode,
+        bestSize: saveData.bestSize,
+        bestItem: saveData.bestItem || '---',
+        rarity: saveData.bestRarity || 'N',
+        totalCatches: saveData.totalCatches,
+        updatedAt: Date.now()
+      });
+    } catch (e) {}
+  }
+
+  async function syncLoadFromCloud() {
+    if (!isOnline || !db || !fbUser) return;
+    try {
+      const snap = await getDoc(doc(db, 'artifacts', appId, 'users', fbUser.uid, 'profile', 'main'));
+      if (snap.exists()) {
+        const cloud = snap.data();
+        if ((cloud.totalCatches || 0) >= (saveData.totalCatches || 0)) {
+          saveData = { ...createDefaultSave(), ...cloud };
+          saveLocal();
+          updateHud();
+        }
+      }
+    } catch (e) {}
+  }
+
+  function subscribeWorldData() {
+    if (!isOnline || !db || !fbUser) return;
+    try {
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+      onSnapshot(colRef, (snapshot) => {
+        const arr = [];
+        snapshot.forEach(d => arr.push(d.data()));
+        worldPlayers = arr;
+        updateFriendFeed();
+      }, () => {});
+    } catch (e) {}
+  }
+
+  function updateFriendFeed() {
+    const feedEl = document.getElementById('friendFeedText');
+    const pool = [...RIVALS, ...worldPlayers.filter(p => p.code !== saveData.friendCode && p.bestSize > 0)];
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    feedEl.textContent = `速報：${pick.name} が ${pick.bestItem}（${formatSize(pick.bestSize)}）を釣り上げた！`;
+  }
+  setInterval(updateFriendFeed, 7000);
+
+  function formatSize(cm) {
+    return cm >= 100 ? (cm / 100).toFixed(2) + ' m' : cm.toFixed(1) + ' cm';
+  }
+  function formatWeight(kg) {
+    return kg >= 1000 ? (kg / 1000).toFixed(2) + ' t' : kg.toFixed(1) + ' kg';
+  }
+
+  // =========================================================
+  // 6. UI要素 & HUD更新
+  // =========================================================
+  const hudCoins = document.getElementById('hudCoins');
+  const hudBestSize = document.getElementById('hudBestSize');
+  const hudTotalCatches = document.getElementById('hudTotalCatches');
+  const statusText = document.getElementById('statusText');
+  const biteAlert = document.getElementById('biteAlert');
+  const cutinOverlay = document.getElementById('cutinOverlay');
+  const cutinText = document.getElementById('cutinText');
+  const castPowerUI = document.getElementById('castPowerUI');
+  const castPowerBar = document.getElementById('castPowerBar');
+  const fightUI = document.getElementById('fightUI');
+  const tensionBar = document.getElementById('tensionBar');
+  const tensionLabel = document.getElementById('tensionLabel');
+  const distanceBar = document.getElementById('distanceBar');
+  const distanceText = document.getElementById('distanceText');
+  const tapHintFooter = document.getElementById('tapHintFooter');
+  const toast = document.getElementById('toast');
+  const toastText = document.getElementById('toastText');
+
+  function updateHud() {
+    hudCoins.textContent = saveData.coins.toLocaleString();
+    hudBestSize.textContent = saveData.bestSize > 0 ? formatSize(saveData.bestSize) : '---';
+    hudTotalCatches.textContent = saveData.totalCatches;
+  }
+
+  function showToast(msg, ms = 1400) {
+    toastText.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.add('hidden'), ms);
+  }
+
+  function playCutin(text = 'おったまげーーー！！') {
+    cutinText.textContent = text;
+    cutinOverlay.classList.remove('hidden');
+    cutinText.classList.remove('animate-cutin');
+    void cutinText.offsetWidth;
+    cutinText.classList.add('animate-cutin');
+    setTimeout(() => cutinOverlay.classList.add('hidden'), 1200);
+  }
+
+  // =========================================================
+  // 7. ゲームステート＆メインループ
+  // =========================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let state = 'IDLE'; // IDLE | CHARGING | CASTING | WAITING | BITE | FIGHTING | RESULT
+  let castPower = 0;
+  let castPowerDir = 1;
+  let biteTimer = 0;
+  let biteWindowTimer = 0;
+  let bobber = { x: 0.6, y: 0.6, startX: 0.25, startY: 0.45, targetX: 0.7, targetY: 0.62, progress: 0 };
+  let rodBend = 0;
+
+  let currentCatch = null;
+  let distance = 25;
+  let maxDistance = 25;
+  let tension = 15;
+  let isHolding = false;
+  let reelSoundTimer = 0;
+  let fishPullTimer = 0;
+  let fishPulling = false;
+
+  let particles = [];
+  let confetti = [];
+  let timeSec = 0;
+  const clouds = [
+    { x: 0.15, y: 0.16, s: 1.0, speed: 0.008 },
+    { x: 0.58, y: 0.12, s: 1.25, speed: 0.006 },
+    { x: 0.88, y: 0.21, s: 0.8, speed: 0.01 }
+  ];
+
+  function setState(next) {
+    state = next;
+    biteAlert.classList.add('hidden');
+    castPowerUI.classList.add('hidden');
+    fightUI.classList.add('hidden');
+    tapHintFooter.classList.toggle('hidden', next !== 'IDLE');
+    document.body.classList.remove('animate-shake');
+
+    if (next === 'IDLE') {
+      statusText.textContent = '画面をタップ／長押しして投げよう！';
+      statusText.className = 'inline-block font-pop text-xs sm:text-base text-white bg-sky-600/85 border-2 border-white/80 rounded-full px-5 py-1.5';
+      rodBend = 0;
+    } else if (next === 'CHARGING') {
+      castPowerUI.classList.remove('hidden');
+      statusText.textContent = '離してキャスト！';
+    } else if (next === 'CASTING') {
+      statusText.textContent = 'びゅーん！';
+    } else if (next === 'WAITING') {
+      statusText.textContent = 'ウキを見守ろう…';
+      statusText.className = 'inline-block font-pop text-xs sm:text-base text-white bg-teal-600/85 border-2 border-white/80 rounded-full px-5 py-1.5';
+    } else if (next === 'BITE') {
+      biteAlert.classList.remove('hidden');
+      document.body.classList.add('animate-shake');
+      statusText.textContent = 'きたーーー！画面タップでアワセろ！';
+      statusText.className = 'inline-block font-pop text-sm sm:text-lg text-yellow-200 bg-red-600 border-2 border-yellow-300 rounded-full px-5 py-1.5';
+    } else if (next === 'FIGHTING') {
+      fightUI.classList.remove('hidden');
+      statusText.textContent = '画面タップ／長押しで巻け！';
+      statusText.className = 'inline-block font-pop text-xs sm:text-base text-white bg-orange-600/90 border-2 border-white/80 rounded-full px-5 py-1.5';
+    }
+  }
+
+  function rollCatch() {
+    const luckBoost = 1 + (saveData.rodLevels.luck - 1) * 0.25;
+    const weighted = CATCH_POOL.map(item => {
+      let w = item.prob;
+      if (item.rarity === 'SR' || item.rarity === 'SSR' || item.rarity === 'UR') w *= luckBoost;
+      return { item, w };
+    });
+    const sum = weighted.reduce((a, b) => a + b.w, 0);
+    let r = Math.random() * sum;
+    let chosen = CATCH_POOL[0];
+    for (const entry of weighted) {
+      r -= entry.w;
+      if (r <= 0) { chosen = entry.item; break; }
+    }
+    const t = Math.pow(Math.random(), 1.15);
+    const size = Math.round((chosen.minCm + (chosen.maxCm - chosen.minCm) * t) * 10) / 10;
+    const ratio = (size - chosen.minCm) / Math.max(1, chosen.maxCm - chosen.minCm);
+    const weight = Math.round(chosen.baseKg * (0.7 + ratio * 2.2) * 10) / 10;
+    const coins = Math.round(chosen.coins * (0.85 + ratio * 0.9));
+    return { ...chosen, size, weight, coins };
+  }
+
+  function spawnSplash(x, y, count = 16) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+      const spd = 80 + Math.random() * 200;
+      particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: 3 + Math.random() * 5, life: 0.5 + Math.random() * 0.4,
+        color: Math.random() < 0.6 ? '#ffffff' : '#bae6fd'
+      });
+    }
+  }
+
+  function spawnConfetti() {
+    const colors = ['#facc15', '#fb7185', '#38bdf8', '#4ade80', '#a78bfa', '#fb923c'];
+    for (let i = 0; i < 75; i++) {
+      confetti.push({
+        x: canvas.width * (0.15 + Math.random() * 0.7),
+        y: canvas.height * 0.25,
+        vx: (Math.random() - 0.5) * 440,
+        vy: -140 - Math.random() * 260,
+        s: 6 + Math.random() * 7,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 9,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 2.2 + Math.random() * 1.1
+      });
+    }
+  }
+
+  // キャンバス直接操作（タップ／長押し／連打で巻く！）
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    isHolding = true;
+
+    if (state === 'IDLE') {
+      castPower = 0.22;
+      castPowerDir = 1;
+      setState('CHARGING');
+    } else if (state === 'BITE') {
+      currentCatch = rollCatch();
+      const castBonus = (saveData.rodLevels.cast - 1) * 1.5;
+      maxDistance = 16 + Math.min(26, currentCatch.size * 0.03 + castBonus);
+      distance = maxDistance;
+      tension = 20;
+      fishPullTimer = 0.65;
+      fishPulling = false;
+      spawnSplash(bobber.x * canvas.width, bobber.y * canvas.height, 26);
+      SFX.splash();
+      setState('FIGHTING');
+    } else if (state === 'FIGHTING') {
+      // タップ連打でもグッと巻ける
+      const reelBoost = 1 + (saveData.rodLevels.reel - 1) * 0.18;
+      distance = Math.max(0, distance - 0.65 * reelBoost);
+      tension = Math.min(100, tension + 3.0);
+      SFX.reelTick();
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (state === 'CHARGING') {
+      SFX.cast();
+      const castBonus = Math.min(0.12, (saveData.rodLevels.cast - 1) * 0.025);
+      bobber.startX = 0.25;
+      bobber.startY = 0.44;
+      bobber.targetX = 0.48 + castPower * 0.36 + castBonus;
+      bobber.targetY = 0.57 + castPower * 0.13;
+      bobber.progress = 0;
+      setState('CASTING');
+    }
+    isHolding = false;
+  });
+  window.addEventListener('pointercancel', () => { isHolding = false; });
+
+  // =========================================================
+  // 8. 釣果リザルト処理
+  // =========================================================
+  function finishCatch(item) {
+    setState('RESULT');
+    SFX.catchFanfare(item.rarity);
+
+    const isFirstDex = !saveData.dex[item.id];
+    const isNewBest = item.size > saveData.bestSize;
+
+    saveData.totalCatches += 1;
+    saveData.coins += item.coins;
+    if (isNewBest) {
+      saveData.bestSize = item.size;
+      saveData.bestItem = item.name;
+      saveData.bestRarity = item.rarity;
+    }
+
+    const d = saveData.dex[item.id] || { count: 0, bestSize: 0 };
+    d.count += 1;
+    if (item.size > d.bestSize) d.bestSize = item.size;
+    saveData.dex[item.id] = d;
+
+    saveAll();
+
+    if (isFirstDex || isNewBest || item.rarity === 'UR' || item.rarity === 'SSR') {
+      spawnConfetti();
+      playCutin(item.rarity === 'UR' ? '神おったまげーーー！！' : 'おったまげーーー！！');
+    }
+
+    const card = document.getElementById('resultCard');
+    card.className = `animate-card-zoom relative w-full max-w-sm rounded-3xl border-4 p-4 sm:p-5 shadow-2xl text-center rarity-${item.rarity}`;
+    document.getElementById('newDexBadge').classList.toggle('hidden', !isFirstDex);
+    document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewBest);
+    document.getElementById('resRarity').textContent = item.rarity;
+    document.getElementById('resRarity').className = `font-pop text-xs px-3 py-0.5 rounded-full text-white shadow ${RARITY_COLOR[item.rarity]}`;
+    document.getElementById('resCategory').textContent = item.category;
+    document.getElementById('resSvg').innerHTML = ICONS[item.icon] || '';
+    document.getElementById('resName').textContent = item.name;
+    document.getElementById('resSize').textContent = formatSize(item.size);
+    document.getElementById('resWeight').textContent = formatWeight(item.weight);
+    document.getElementById('resCoins').textContent = `+${item.coins}`;
+    document.getElementById('resComment').textContent = `「${item.comment}」`;
+    document.getElementById('resultModal').classList.remove('hidden');
+  }
+
+  document.getElementById('btnCloseResult').addEventListener('click', () => {
+    document.getElementById('resultModal').classList.add('hidden');
+    setState('IDLE');
+  });
+
+  // =========================================================
+  // 9. モーダル共通クローズ＆各タブ実装
+  // =========================================================
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+  });
+
+  // --- ショップ（竿強化） ---
+  const SHOP_ITEMS = [
+    { key: 'cast', name: '飛距離UP', icon: '🚀', desc: '遠くに投げて大物を狙える！', baseCost: 120 },
+    { key: 'luck', name: '大物確率UP', icon: '🍀', desc: 'SR・SSR・URの出現率が上昇！', baseCost: 180 },
+    { key: 'reel', name: '巻き取り力UP', icon: '💪', desc: '画面タップでグイグイ引ける！', baseCost: 140 }
+  ];
+
+  function renderShop() {
+    document.getElementById('shopCoins').textContent = saveData.coins.toLocaleString();
+    document.getElementById('shopList').innerHTML = SHOP_ITEMS.map(item => {
+      const lv = saveData.rodLevels[item.key] || 1;
+      const cost = item.baseCost * lv;
+      const canBuy = saveData.coins >= cost && lv < 10;
+      return `
+        <div class="flex items-center justify-between p-3 rounded-2xl border-2 border-amber-200 bg-amber-50/60">
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-white border border-amber-200 flex items-center justify-center text-2xl">${item.icon}</div>
+            <div>
+              <div class="font-pop text-sm text-slate-800">${item.name} <span class="text-xs text-amber-600">Lv.${lv}</span></div>
+              <div class="text-[11px] font-bold text-slate-500">${item.desc}</div>
+            </div>
+          </div>
+          <button data-buy="${item.key}" ${canBuy ? '' : 'disabled'} class="btn-pop shrink-0 ml-2 px-3 py-2 rounded-xl text-xs font-black border border-white ${canBuy ? 'bg-amber-500 text-white' : 'bg-slate-300 text-slate-500'}">
+            ${lv >= 10 ? 'MAX' : `💰${cost}`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    document.querySelectorAll('[data-buy]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        const key = btn.dataset.buy;
+        const item = SHOP_ITEMS.find(i => i.key === key);
+        const lv = saveData.rodLevels[key] || 1;
+        const cost = item.baseCost * lv;
+        if (lv >= 10 || saveData.coins < cost) return;
+        saveData.coins -= cost;
+        saveData.rodLevels[key] = lv + 1;
+        SFX.coin();
+        showToast(`${item.name} が Lv.${lv + 1} に強化された！`);
+        saveAll();
+        renderShop();
+      });
+    });
+  }
+  document.getElementById('btnShop').addEventListener('click', () => {
+    ensureAudio();
+    renderShop();
+    document.getElementById('shopModal').classList.remove('hidden');
+  });
+
+  // --- ランキング（ワールド / フレンド） ---
+  let currentRankTab = 'world';
+  function renderRanking() {
+    const me = {
+      name: saveData.playerName + '（あなた）',
+      code: saveData.friendCode,
+      bestItem: saveData.bestItem || 'まだ無し',
+      bestSize: saveData.bestSize || 0,
+      rarity: saveData.bestRarity || 'N',
+      isPlayer: true
+    };
+    const combined = [...RIVALS, ...worldPlayers.filter(p => p.code !== saveData.friendCode), me];
+    const filtered = currentRankTab === 'friend'
+      ? combined.filter(p => p.isPlayer || saveData.friends.includes(p.code))
+      : combined;
+    const list = filtered.sort((a, b) => (b.bestSize || 0) - (a.bestSize || 0)).slice(0, 10);
+
+    document.getElementById('rankingList').innerHTML = list.map((r, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`;
+      return `
+        <div class="flex items-center justify-between p-2.5 rounded-2xl border-2 ${r.isPlayer ? 'bg-sky-50 border-sky-400' : 'bg-slate-50 border-slate-200'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-pop text-sm shrink-0">${medal}</div>
+            <div class="min-w-0">
+              <div class="text-xs font-black ${r.isPlayer ? 'text-sky-700' : 'text-slate-600'} truncate">${r.name}</div>
+              <div class="text-xs font-bold text-slate-800 truncate">${r.bestItem} <span class="text-[9px] px-1.5 py-0.5 rounded text-white ${RARITY_COLOR[r.rarity] || 'bg-slate-400'}">${r.rarity}</span></div>
+            </div>
+          </div>
+          <div class="font-pop text-sm text-orange-600 shrink-0 ml-2">${r.bestSize > 0 ? formatSize(r.bestSize) : '---'}</div>
+        </div>
+      `;
+    }).join('') || `<div class="text-center text-xs font-bold text-slate-500 py-6">フレンドを追加して競おう！</div>`;
+  }
+
+  document.getElementById('tabRankWorld').addEventListener('click', (e) => {
+    currentRankTab = 'world';
+    e.target.className = 'flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow';
+    document.getElementById('tabRankFriend').className = 'flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-white text-orange-600 border border-orange-200';
+    renderRanking();
+  });
+  document.getElementById('tabRankFriend').addEventListener('click', (e) => {
+    currentRankTab = 'friend';
+    e.target.className = 'flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow';
+    document.getElementById('tabRankWorld').className = 'flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-white text-orange-600 border border-orange-200';
+    renderRanking();
+  });
+  document.getElementById('btnRanking').addEventListener('click', () => {
+    ensureAudio();
+    renderRanking();
+    document.getElementById('rankingModal').classList.remove('hidden');
+  });
+
+  // --- 図鑑（40種・フィルター） ---
+  let dexFilter = 'all';
+  function renderDex() {
+    const caughtCount = Object.keys(saveData.dex).length;
+    const pct = Math.round((caughtCount / CATCH_POOL.length) * 100);
+    document.getElementById('dexProgress').textContent = `${caughtCount} / ${CATCH_POOL.length}`;
+    document.getElementById('dexPercent').textContent = `${pct}%`;
+    document.getElementById('dexProgressBar').style.width = `${pct}%`;
+
+    const items = CATCH_POOL.filter(item => {
+      const has = !!saveData.dex[item.id];
+      if (dexFilter === 'caught') return has;
+      if (dexFilter === 'uncaught') return !has;
+      return true;
+    });
+
+    document.getElementById('dexGrid').innerHTML = items.map(item => {
+      const d = saveData.dex[item.id];
+      if (!d) {
+        return `
+          <div class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-100 p-2 text-center opacity-75">
+            <div class="w-12 h-12 mx-auto rounded-full bg-slate-200 flex items-center justify-center text-xl text-slate-400 font-black">?</div>
+            <div class="text-[11px] font-bold text-slate-400 mt-1">？？？</div>
+            <div class="text-[9px] font-bold text-slate-400">${item.category} / ${item.rarity}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="rounded-2xl border-2 p-2 text-center shadow-sm rarity-${item.rarity}">
+          <div class="w-12 h-12 mx-auto bg-white/85 rounded-full p-1 border border-white">${ICONS[item.icon]}</div>
+          <div class="text-[11px] font-black text-slate-800 mt-1 truncate">${item.name}</div>
+          <div class="text-[10px] font-bold text-orange-600">${formatSize(d.bestSize)}</div>
+          <div class="text-[9px] font-bold text-slate-500">捕獲 ${d.count}回</div>
+        </div>
+      `;
+    }).join('') || `<div class="col-span-full text-center text-xs font-bold text-slate-400 py-8">該当する獲物がありません</div>`;
+  }
+
+  document.querySelectorAll('.dex-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dexFilter = btn.dataset.dexFilter;
+      document.querySelectorAll('.dex-filter-btn').forEach(b => {
+        b.className = b === btn
+          ? 'dex-filter-btn flex-1 py-1 rounded-lg text-xs font-black bg-emerald-600 text-white'
+          : 'dex-filter-btn flex-1 py-1 rounded-lg text-xs font-black bg-white text-emerald-700 border border-emerald-300';
+      });
+      renderDex();
+    });
+  });
+  document.getElementById('btnDex').addEventListener('click', () => {
+    ensureAudio();
+    renderDex();
+    document.getElementById('dexModal').classList.remove('hidden');
+  });
+
+  // --- フレンド管理 ---
+  function renderFriends() {
+    document.getElementById('myFriendCode').textContent = saveData.friendCode;
+    const allKnown = [...RIVALS, ...worldPlayers];
+    document.getElementById('friendsList').innerHTML = saveData.friends.map(code => {
+      const f = allKnown.find(p => p.code === code) || { name: '釣りフレンド', code, bestItem: '探索中', bestSize: 0 };
+      return `
+        <div class="flex items-center justify-between p-2.5 rounded-2xl border-2 border-pink-200 bg-pink-50/40">
+          <div>
+            <div class="font-bold text-sm text-slate-800">${f.name}</div>
+            <div class="text-[11px] font-mono text-slate-500">${f.code} / 最高: ${f.bestSize > 0 ? formatSize(f.bestSize) : '---'}</div>
+          </div>
+          <button data-del-friend="${code}" class="text-xs font-black text-red-500 bg-white border border-red-200 px-2.5 py-1 rounded-lg">削除</button>
+        </div>
+      `;
+    }).join('') || `<div class="text-center text-xs font-bold text-slate-400 py-4">まだフレンドがいません</div>`;
+
+    document.querySelectorAll('[data-del-friend]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        saveData.friends = saveData.friends.filter(c => c !== btn.dataset.delFriend);
+        saveAll();
+        renderFriends();
+      });
+    });
+  }
+
+  document.getElementById('btnCopyCode').addEventListener('click', () => {
+    const code = saveData.friendCode;
+    const ta = document.createElement('textarea');
+    ta.value = code;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    showToast(`コピーしました: ${code}`);
+  });
+
+  document.getElementById('btnAddFriend').addEventListener('click', () => {
+    const input = document.getElementById('inputFriendCode');
+    const code = input.value.trim().toUpperCase();
+    if (!code || code === saveData.friendCode) {
+      showToast('有効なフレンドコードを入力してね');
+      return;
+    }
+    if (!saveData.friends.includes(code)) {
+      saveData.friends.push(code);
+      saveAll();
+      showToast(`${code} をフレンドに追加！`);
+    } else {
+      showToast('すでに登録済みです');
+    }
+    input.value = '';
+    renderFriends();
+  });
+
+  document.getElementById('btnFriends').addEventListener('click', () => {
+    ensureAudio();
+    renderFriends();
+    document.getElementById('friendsModal').classList.remove('hidden');
+  });
+
+  // --- セーブデータ・設定 ---
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    document.getElementById('inputPlayerName').value = saveData.playerName;
+    document.getElementById('setFriendCode').textContent = saveData.friendCode;
+    document.getElementById('setTotalCatches').textContent = saveData.totalCatches;
+    document.getElementById('setDexCount').textContent = `${Object.keys(saveData.dex).length} / ${CATCH_POOL.length}`;
+    document.getElementById('setBestSize').textContent = saveData.bestSize > 0 ? formatSize(saveData.bestSize) : '---';
+    document.getElementById('resetConfirmBox').classList.add('hidden');
+    document.getElementById('settingsModal').classList.remove('hidden');
+  });
+
+  document.getElementById('btnSaveName').addEventListener('click', () => {
+    const val = document.getElementById('inputPlayerName').value.trim();
+    if (!val) return;
+    saveData.playerName = val;
+    saveAll();
+    showToast(`名前を「${val}」に保存しました！`);
+  });
+
+  document.getElementById('btnResetConfirm').addEventListener('click', () => {
+    document.getElementById('resetConfirmBox').classList.remove('hidden');
+  });
+  document.getElementById('btnResetNo').addEventListener('click', () => {
+    document.getElementById('resetConfirmBox').classList.add('hidden');
+  });
+  document.getElementById('btnResetYes').addEventListener('click', () => {
+    saveData = createDefaultSave();
+    saveAll();
+    document.getElementById('settingsModal').classList.add('hidden');
+    showToast('セーブデータを初期化しました');
+  });
+
+  document.getElementById('btnSound').addEventListener('click', (e) => {
+    soundEnabled = !soundEnabled;
+    e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+  });
+
+  // =========================================================
+  // 10. キャンバス更新＆描画
+  // =========================================================
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function update(dt) {
+    timeSec += dt;
+    clouds.forEach(c => { c.x += c.speed * dt; if (c.x > 1.2) c.x = -0.2; });
+
+    if (state === 'CHARGING') {
+      castPower += castPowerDir * dt * 1.45;
+      if (castPower >= 1) { castPower = 1; castPowerDir = -1; }
+      if (castPower <= 0.15) { castPower = 0.15; castPowerDir = 1; }
+      castPowerBar.style.width = `${Math.round(castPower * 100)}%`;
+    }
+
+    if (state === 'CASTING') {
+      bobber.progress += dt * 1.85;
+      const p = Math.min(1, bobber.progress);
+      bobber.x = bobber.startX + (bobber.targetX - bobber.startX) * p;
+      bobber.y = bobber.startY + (bobber.targetY - bobber.startY) * p - Math.sin(p * Math.PI) * 0.28;
+      if (p >= 1) {
+        spawnSplash(bobber.x * canvas.width, bobber.y * canvas.height, 22);
+        SFX.splash();
+        biteTimer = 1.2 + Math.random() * 2.0;
+        setState('WAITING');
+      }
+    }
+
+    if (state === 'WAITING') {
+      biteTimer -= dt;
+      if (biteTimer <= 0) {
+        SFX.bite();
+        if (navigator.vibrate) navigator.vibrate([100, 60, 120]);
+        spawnSplash(bobber.x * canvas.width, bobber.y * canvas.height, 18);
+        biteWindowTimer = 2.1;
+        setState('BITE');
+      }
+    }
+
+    if (state === 'BITE') {
+      biteWindowTimer -= dt;
+      if (biteWindowTimer <= 0) {
+        SFX.snap();
+        showToast('あ〜っ！逃げられた！');
+        setState('IDLE');
+      }
+    }
+
+    if (state === 'FIGHTING') {
+      fishPullTimer -= dt;
+      if (fishPullTimer <= 0) {
+        fishPulling = !fishPulling;
+        fishPullTimer = fishPulling ? (0.7 + Math.random() * 0.85) : (0.9 + Math.random() * 1.0);
+      }
+      const reelBoost = 1 + (saveData.rodLevels.reel - 1) * 0.18;
+      if (isHolding) {
+        const pull = fishPulling ? 3.0 : 8.5 * reelBoost;
+        distance -= pull * dt;
+        tension += (fishPulling ? 44 : 20) * dt;
+        rodBend = Math.min(1, rodBend + dt * 6);
+        reelSoundTimer -= dt;
+        if (reelSoundTimer <= 0) { SFX.reelTick(); reelSoundTimer = 0.085; }
+        if (Math.random() < 0.3) spawnSplash(bobber.x * canvas.width, bobber.y * canvas.height, 2);
+      } else {
+        tension -= 34 * dt;
+        if (fishPulling) distance += 1.5 * dt;
+        rodBend = Math.max(0.15, rodBend - dt * 3);
+      }
+      tension = Math.max(0, Math.min(100, tension));
+      distance = Math.max(0, Math.min(maxDistance, distance));
+
+      const ratio = distance / maxDistance;
+      bobber.x = 0.30 + ratio * 0.50;
+      bobber.y = 0.62 + Math.sin(timeSec * (fishPulling ? 18 : 6)) * 0.015;
+
+      tensionBar.style.width = `${tension}%`;
+      if (tension > 82) {
+        tensionLabel.textContent = '危険！指を離せ！';
+        tensionLabel.className = 'text-red-400 animate-pulse';
+      } else if (fishPulling) {
+        tensionLabel.textContent = '暴れてるぞ！';
+        tensionLabel.className = 'text-amber-300';
+      } else {
+        tensionLabel.textContent = '巻け巻け！';
+        tensionLabel.className = 'text-emerald-300';
+      }
+      distanceText.textContent = `${distance.toFixed(1)} m`;
+      distanceBar.style.width = `${ratio * 100}%`;
+
+      if (tension >= 100) {
+        SFX.snap();
+        showToast('バチンッ！糸が切れた…！');
+        isHolding = false;
+        setState('IDLE');
+      } else if (distance <= 0) {
+        isHolding = false;
+        finishCatch(currentCatch);
+      }
+    }
+
+    particles = particles.filter(p => {
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 460 * dt;
+      return p.life > 0;
+    });
+    confetti = confetti.filter(c => {
+      c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 320 * dt; c.rot += c.vrot * dt;
+      return c.life > 0;
+    });
+  }
+
+  function drawScene() {
+    const w = canvas.width;
+    const h = canvas.height;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.56);
+    sky.addColorStop(0, '#0284c7');
+    sky.addColorStop(0.55, '#38bdf8');
+    sky.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.56);
+
+    ctx.save();
+    ctx.fillStyle = '#fef08a';
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 45;
+    ctx.beginPath();
+    ctx.arc(w * 0.84, h * 0.17, Math.min(w, h) * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    clouds.forEach(c => {
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      const cx = c.x * w, cy = c.y * h, r = 24 * c.s;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.9, cy - r * 0.25, r * 0.85, 0, Math.PI * 2);
+      ctx.arc(cx + r * 1.7, cy + r * 0.05, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const sea = ctx.createLinearGradient(0, h * 0.52, 0, h);
+    sea.addColorStop(0, '#0ea5e9');
+    sea.addColorStop(0.5, '#0369a1');
+    sea.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, h * 0.52, w, h * 0.48);
+
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(186,230,253,0.12)';
+      ctx.beginPath();
+      const baseY = h * (0.55 + i * 0.09);
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 24) {
+        ctx.lineTo(x, baseY + Math.sin(x * 0.015 + timeSec * (1.8 + i * 0.4) + i) * (7 + i * 2));
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 桟橋
+    const pierW = Math.min(w * 0.30, 210);
+    const pierY = h * 0.60;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(pierW * 0.25, pierY + 12, 16, h - pierY);
+    ctx.fillRect(pierW * 0.75, pierY + 12, 16, h - pierY);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, pierY, pierW, 20);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, pierY, pierW, 20);
+
+    // 釣り人
+    const px = pierW * 0.68, py = pierY;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.roundRect(px - 14, py - 42, 28, 42, 10);
+    ctx.fill();
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(px, py - 56, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(px, py - 68, 22, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py - 70, 12, Math.PI, 0);
+    ctx.fill();
+
+    // 竿
+    const rodSX = px + 8, rodSY = py - 28;
+    const rodTX = rodSX + Math.min(w * 0.16, 115);
+    const rodTY = rodSY - 68 + rodBend * 44;
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rodSX, rodSY);
+    ctx.quadraticCurveTo(rodSX + 45, rodSY - 58, rodTX, rodTY);
+    ctx.stroke();
+
+    if (state !== 'IDLE' && state !== 'CHARGING') {
+      const bx = bobber.x * w;
+      const by = bobber.y * h + (state === 'WAITING' ? Math.sin(timeSec * 4) * 5 : 0);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rodTX, rodTY);
+      ctx.quadraticCurveTo((rodTX + bx) / 2, Math.max(rodTY, by) + (state === 'FIGHTING' ? -15 : 22), bx, by);
+      ctx.stroke();
+
+      if (state === 'WAITING' || state === 'BITE' || state === 'FIGHTING') {
+        const ripR = 14 + (timeSec * 28) % 24;
+        ctx.strokeStyle = `rgba(255,255,255,${1 - (ripR - 14) / 24})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(bx, by + 6, ripR * 1.4, ripR * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(bx, by, 10, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI); ctx.fill();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    confetti.forEach(c => {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.6);
+      ctx.restore();
+    });
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('load', () => {
+    loadLocal();
+    initFirebase();
+    setState('IDLE');
+    updateFriendFeed();
+    requestAnimationFrame(loop);
+  });
+</script>
+</body>
+</html>
